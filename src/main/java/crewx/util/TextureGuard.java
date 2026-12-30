@@ -166,7 +166,7 @@ public final class TextureGuard {
         System.arraycopy(pixels, 0, fresh.getTextureData(), 0, entry.width * entry.height);
         fresh.updateDynamicTexture();
         if (entry.linear) {
-            net.minecraft.client.renderer.GlStateManager.bindTexture(fresh.getGlTextureId());
+            net.minecraft.client.renderer.GlStateManager.bindTexture(((ITextureObject) fresh).getGlTextureId());
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
         }

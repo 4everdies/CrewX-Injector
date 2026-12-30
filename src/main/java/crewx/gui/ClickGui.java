@@ -16,6 +16,7 @@ import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.renderer.texture.ITextureObject;
 import net.minecraft.util.ResourceLocation;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
@@ -507,7 +508,7 @@ public class ClickGui extends GuiScreen {
         if (object != null) {
 
 
-            int id = object.getGlTextureId();
+            int id = ((ITextureObject) object).getGlTextureId();
             GL13.glActiveTexture(GL13.GL_TEXTURE0);
             GlStateManager.setActiveTexture(GL13.GL_TEXTURE0);
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, id);
@@ -565,7 +566,7 @@ public class ClickGui extends GuiScreen {
         int previous = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
         try {
             for (Map.Entry<String, DynamicTexture> entry : GUI_TEXTURE_OBJECTS.entrySet()) {
-                int id = entry.getValue().getGlTextureId();
+                int id = ((ITextureObject) entry.getValue()).getGlTextureId();
                 String other = owners.put(id, entry.getKey());
                 int[] size = GUI_TEXTURE_SIZES.get(entry.getKey());
                 GL11.glBindTexture(GL11.GL_TEXTURE_2D, id);

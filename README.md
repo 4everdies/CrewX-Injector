@@ -18,6 +18,8 @@ O loader compilado fica em `dist/CrewXInjector.exe`. Para compilar apenas o proj
 .\gradlew.bat assemble
 ```
 
+O seletor identifica o Brasa Client, mas informa que ele não é um alvo compatível. O Brasa não carrega Java/JVM nem mods externos; os payloads Java deste projeto dependem de JNI/JVMTI e não funcionam nesse processo. Informar o PID do Brasa diretamente também é recusado antes da injeção.
+
 Os arquivos gerados por esses comandos estão no `.gitignore` e não devem entrar no repositório. O arquivo `libs/mcef-legacy.jar` é uma dependência do build e permanece na source.
 
 ## Atualização de mappings

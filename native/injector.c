@@ -140,6 +140,38 @@ static int is_cheatbreaker_process(const wchar_t *executable) {
     return _wcsicmp(executable, L"CheatBreaker.exe") == 0;
 }
 
+static int is_brasa_process(const wchar_t *executable) {
+    return _wcsicmp(executable, L"Brasa.exe") == 0;
+}
+
+static int is_brasa_pid(DWORD process_id) {
+    HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    PROCESSENTRY32W entry;
+    int found = 0;
+    if (snapshot == INVALID_HANDLE_VALUE) return 0;
+    memset(&entry, 0, sizeof(entry));
+    entry.dwSize = sizeof(entry);
+    if (Process32FirstW(snapshot, &entry)) {
+        do {
+            if (entry.th32ProcessID == process_id) {
+                found = is_brasa_process(entry.szExeFile);
+                break;
+            }
+        } while (Process32NextW(snapshot, &entry));
+    }
+    CloseHandle(snapshot);
+    return found;
+}
+
+static void explain_brasa_incompatibility(void) {
+    MessageBoxW(NULL,
+            L"Brasa Client foi encontrado, mas esta versao do CrewX nao pode ser injetada nele.\n\n"
+            L"O Brasa e um jogo nativo e nao carrega uma JVM. O payload do CrewX depende de "
+            L"jvm.dll, JNI e classes Java do Minecraft. Adicionar o processo a lista nao torna "
+            L"o payload compativel.",
+            L"CrewX - Brasa Client", MB_ICONINFORMATION | MB_OK);
+}
+
 static BOOL CALLBACK capture_window_title(HWND window, LPARAM parameter) {
     window_search_context *context = (window_search_context *)parameter;
     wchar_t title[WINDOW_TITLE_CAPACITY];
@@ -202,7 +234,8 @@ static size_t enumerate_candidates(
     if (Process32FirstW(snapshot, &entry)) {
         do {
             if (count < capacity && (is_java_process(entry.szExeFile)
-                    || is_cheatbreaker_process(entry.szExeFile))) {
+                    || is_cheatbreaker_process(entry.szExeFile)
+                    || is_brasa_process(entry.szExeFile))) {
                 process_candidate *candidate = &candidates[count++];
                 memset(candidate, 0, sizeof(*candidate));
                 candidate->process_id = entry.th32ProcessID;
@@ -405,8 +438,13 @@ static void paint_selector(HWND window) {
         card.bottom = card.top + 18;
         DrawTextW(dc, g_selector.candidates[index].title, -1, &card,
                 DT_LEFT | DT_SINGLELINE | DT_END_ELLIPSIS);
-        swprintf_s(pid_label, 40, L"PID %lu",
-                (unsigned long)g_selector.candidates[index].process_id);
+        if (is_brasa_process(g_selector.candidates[index].executable)) {
+            swprintf_s(pid_label, 40, L"PID %lu - sem JVM",
+                    (unsigned long)g_selector.candidates[index].process_id);
+        } else {
+            swprintf_s(pid_label, 40, L"PID %lu",
+                    (unsigned long)g_selector.candidates[index].process_id);
+        }
         SelectObject(dc, detail_font);
         SetTextColor(dc, RGB(173, 173, 177));
         TextOutW(dc, CARD_LEFT + 12, top + 30, pid_label, (int)wcslen(pid_label));
@@ -476,6 +514,10 @@ static LRESULT CALLBACK selector_window_proc(HWND window, UINT message,
                 size_t index = g_selector.scroll_offset + row;
                 if (row < VISIBLE_CARDS && index < g_selector.count
                         && (y - CARD_TOP) % (CARD_HEIGHT + CARD_GAP) < CARD_HEIGHT) {
+                    if (is_brasa_process(g_selector.candidates[index].executable)) {
+                        explain_brasa_incompatibility();
+                        return 0;
+                    }
                     g_selector.selected_process_id = g_selector.candidates[index].process_id;
                     DestroyWindow(window);
                 }
@@ -878,6 +920,12 @@ int wmain(int argc, wchar_t **argv) {
         if (process_id == 0) {
             return 1;
         }
+    }
+    if (is_brasa_pid((DWORD)process_id)) {
+        log_inject(L"Brasa PID=%lu detected; native game has no Java payload route",
+                process_id);
+        explain_brasa_incompatibility();
+        return 3;
     }
     if (unload_requested) {
         int unload_result = unload_library((DWORD)process_id);
